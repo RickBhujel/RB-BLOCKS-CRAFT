@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RB BLOCKS CRAFT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --bg-deep: #000105; 
+            --cyber-blue: #00f2ff;
+            --cyber-lime: #39ff14;
+            --grid-size: 35px; 
+        }
+
+        body { 
+            background: var(--bg-deep); color: white; margin: 0; 
+            font-family: 'Orbitron', sans-serif; height: 100vh; 
+            overflow: hidden; touch-action: none;
+            display: flex; flex-direction: column; align-items: center;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 1. GHOST INTRO */
+        #intro-screen { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; z-index: 10000; }
+        .m-ghost { font-size: 2rem; font-weight: 900; letter-spacing: 12px; text-shadow: 2px 2px var(--cyber-blue); animation: ghostIntro 2.5s ease-in-out forwards; }
+        @keyframes ghostIntro { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
+
+        /* 2. LOADING SCREEN */
+        #loader { position: fixed; inset: 0; background: var(--bg-deep); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; }
+        .rick-stable { font-size: 2.5rem; font-weight: 900; text-shadow: 0 0 20px var(--cyber-blue); }
+        .bar-container { width: 200px; height: 5px; background: rgba(255,255,255,0.05); margin-top: 25px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(0, 242, 255, 0.2); }
+        #bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, var(--cyber-blue), var(--cyber-lime)); transition: width 0.3s; }
+        #load-val { margin-top: 8px; font-size: 1rem; color: var(--cyber-blue); font-family: monospace; }
+        #loading-logs { margin-top: 8px; font-size: 0.5rem; color: #555; letter-spacing: 2px; text-transform: uppercase; }
+
+        /* 3. MENU & LEVELS */
+        #main-menu, #level-screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 9000; background: radial-gradient(circle, #001226 0%, #000 100%); }
+        .menu-btn { background: transparent; border: 1px solid var(--cyber-blue); color: var(--cyber-blue); padding: 10px 25px; margin: 8px; font-size: 0.9rem; font-weight: 900; cursor: pointer; width: 220px; letter-spacing: 2px; transition: 0.2s; }
+        .menu-btn:active { background: var(--cyber-blue); color: #000; }
+        #level-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 15px; padding: 15px; max-height: 350px; overflow-y: auto; }
+        .lvl-box { width: 40px; height: 40px; border: 1px solid var(--cyber-blue); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; cursor: pointer; }
+        .lvl-box.locked { opacity: 0.15; }
+
+        /* 4. GAME VIEW */
+        #game-view { display: none; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 10px; position: relative; }
+        .cyber-bg { position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle, #000b1a 0%, #000 100%); }
+        
+        #ui-top { text-align: center; margin-bottom: 5px; }
+        #score { font-size: 2.8rem; font-weight: 900; text-shadow: 0 0 15px var(--cyber-blue); margin: 0; }
+        #target-display { color: var(--cyber-lime); font-size: 0.6rem; letter-spacing: 2px; }
+
+        /* THE GRID WITH SHADOW LINES - Hardware Accelerated */
+        #board { 
+            display: grid; grid-template-columns: repeat(8, var(--grid-size)); 
+            gap: 4px; background: rgba(0, 10, 20, 0.9); padding: 8px; border-radius: 6px;
+            border: 2px solid rgba(0, 242, 255, 0.4); 
+            position: relative; transform: translateZ(0); /* GPU Trigger */
+        }
+        .cell { 
+            width: var(--grid-size); height: var(--grid-size); 
+            background: rgba(255, 255, 255, 0.02); border-radius: 4px;
+            border: 1px solid rgba(0, 242, 255, 0.15); 
+        }
+        
+        .cell.shadow-active { background: rgba(0, 242, 255, 0.3) !important; border-color: var(--cyber-blue) !important; box-shadow: 0 0 10px var(--cyber-blue); }
+
+        #dock { margin-top: 10px; width: 100%; height: 90px; display: flex; justify-content: space-evenly; align-items: center; }
+        .slot { width: 85px; height: 85px; display: flex; align-items: center; justify-content: center; position: relative; }
+        .shape { 
+            display: grid; gap: 3px; position: absolute; transform: scale(0.35); 
+            cursor: grab; touch-action: none; z-index: 100;
+            will-change: transform, left, top; /* Prefetch animation */
+        }
+
+        /* BLOCK STYLES */
+        .block { width: var(--grid-size); height: var(--grid-size); border-radius: 4px; pointer-events: none; }
+        .color-1 { background: #00f2ff; box-shadow: inset 0 0 10px rgba(0,0,0,0.6), 0 0 8px rgba(0,242,255,0.4); }
+        .color-2 { background: #ff00ff; box-shadow: inset 0 0 10px rgba(0,0,0,0.6), 0 0 8px rgba(255,0,255,0.4); }
+        .color-3 { background: #39ff14; box-shadow: inset 0 0 10px rgba(0,0,0,0.6), 0 0 8px rgba(57,255,20,0.4); }
+        .color-4 { background: #ffea00; box-shadow: inset 0 0 10px rgba(0,0,0,0.6), 0 0 8px rgba(255,234,0,0.4); }
+
+        /* BOTTOM NAV */
+        #bottom-nav { display: flex; gap: 15px; margin-top: 10px; padding-bottom: 15px; }
+        .nav-btn { border: 1px solid var(--cyber-blue); color: var(--cyber-blue); padding: 8px 15px; font-size: 0.7rem; cursor: pointer; border-radius: 4px; font-weight: 900; background: rgba(0, 242, 255, 0.05); }
+
+        #win-popup { position: fixed; top: 40%; font-size: 2.2rem; font-weight: 900; color: var(--cyber-lime); text-shadow: 0 0 20px var(--cyber-lime); display: none; z-index: 10001; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div id="intro-screen"><div class="m-ghost">MULTIPLEX</div></div>
+
+    <div id="loader">
+        <div class="rick-stable">RICKBHUJEL</div>
+        <div class="bar-container"><div id="bar-fill"></div></div>
+        <div id="load-val">0%</div>
+        <div id="loading-logs">OPTIMIZING_SYSTEM...</div>
+    </div>
+
+    <div id="main-menu">
+        <h2 style="color:var(--cyber-blue); letter-spacing:5px; margin-bottom:20px;">MENU</h2>
+        <button class="menu-btn" onclick="startUnlimited()">I N F I N I T Y</button>
+        <button class="menu-btn" onclick="showLevels()">LEVELS</button>
+    </div>
+
+    <div id="level-screen">
+        <h3 style="color:var(--cyber-blue);">SELECT LEVEL</h3>
+        <div id="level-grid"></div>
+        <button class="menu-btn" style="width:120px;" onclick="backToMenu()">BACK</button>
+    </div>
+
+    <div id="win-popup"></div>
+
+    <div id="game-view">
+        <div class="cyber-bg"></div>
+        <div id="ui-top">
+            <div id="target-display">TARGET: ---</div>
+            <h2 id="score">0</h2>
+        </div>
+        
+        <div id="board"></div>
+        <div id="dock"></div>
+        
+        <div id="bottom-nav">
+            <div class="nav-btn" onclick="backToMenu()">MENU</div>
+            <div class="nav-btn" onclick="restartGame()">RESTART</div>
+        </div>
+    </div>
+
+    <script>
+        const loader = document.getElementById('loader');
+        const mainMenu = document.getElementById('main-menu');
+        const levelScreen = document.getElementById('level-screen');
+        const gv = document.getElementById('game-view');
+        const bar = document.getElementById('bar-fill');
+        const logs = document.getElementById('loading-logs');
+        const board = document.getElementById('board');
+
+        let unlockedLevel = 1;
+        let currentTarget = Infinity;
+        let currentLevelNum = 0;
+        let score = 0;
+        let isUnlimited = false;
+
+        const compliments = ["EXCELLENT", "FANTASTIC", "WELL DONE"];
+        const techLogs = ["CLEANING_CACHE...", "STABILIZING_FPS...", "READY!"];
+
+        setTimeout(() => {
+            document.getElementById('intro-screen').style.display = 'none';
+            loader.style.display = 'flex';
+            let p = 0;
+            const lInt = setInterval(() => {
+                p += 2;
+                bar.style.width = p + '%';
+                document.getElementById('load-val').innerText = p + '%';
+                if(p % 40 === 0) logs.innerText = techLogs[Math.floor(p/45)];
+                if(p >= 100) { clearInterval(lInt); setTimeout(() => { loader.style.display = 'none'; mainMenu.style.display = 'flex'; }, 400); }
+            }, 30); 
+        }, 1500);
+
+        function showLevels() {
+            mainMenu.style.display = 'none';
+            levelScreen.style.display = 'flex';
+            const grid = document.getElementById('level-grid');
+            grid.innerHTML = '';
+            for(let i=1; i<=100; i++) {
+                const box = document.createElement('div');
+                box.className = `lvl-box ${i <= unlockedLevel ? 'unlocked' : 'locked'}`;
+                box.innerText = i;
+                if(i <= unlockedLevel) box.onclick = () => startGame(i);
+                grid.appendChild(box);
+            }
+        }
+
+        function startUnlimited() { isUnlimited = true; startGame(0); }
+        function backToMenu() { gv.style.display = 'none'; levelScreen.style.display = 'none'; mainMenu.style.display = 'flex'; }
+        function restartGame() { startGame(currentLevelNum); }
+
+        function startGame(lvl) {
+            currentLevelNum = lvl;
+            levelScreen.style.display = 'none'; mainMenu.style.display = 'none'; gv.style.display = 'flex';
+            score = 0; document.getElementById('score').innerText = '0';
+            if(lvl === 0) { isUnlimited = true; currentTarget = Infinity; document.getElementById('target-display').innerText = "UNLIMITED"; }
+            else { isUnlimited = false; currentTarget = lvl * 1000; document.getElementById('target-display').innerText = `TARGET: ${currentTarget}`; }
+            initBoard(); spawn();
+        }
+
+        function initBoard() {
+            board.innerHTML = '';
+            const frag = document.createDocumentFragment();
+            for(let i=0; i<64; i++) {
+                const c = document.createElement('div');
+                c.className = 'cell';
+                frag.appendChild(c);
+            }
+            board.appendChild(frag);
+        }
+
+        const lib = [[[0,0],[0,1],[1,0],[1,1]], [[0,0],[0,1],[0,2]], [[0,0],[1,0],[2,0]], [[0,0]], [[0,0],[0,1],[0,2],[0,3]]];
+
+        function spawn() {
+            const dock = document.getElementById('dock');
+            dock.innerHTML = '';
+            for(let i=0; i<3; i++) {
+                const s = document.createElement('div'); s.className = 'slot';
+                const el = document.createElement('div'); el.className = 'shape';
+                const co = lib[Math.floor(Math.random()*lib.length)];
+                const cl = `color-${Math.floor(Math.random()*4)+1}`;
+                el.dataset.coords = JSON.stringify(co);
+                el.dataset.color = cl;
+                co.forEach(([r,c]) => {
+                    const b = document.createElement('div'); b.className = `block ${cl}`;
+                    b.style.gridRow = r+1; b.style.gridColumn = c+1;
+                    el.appendChild(b);
+                });
+                bindDrag(el);
+                s.appendChild(el); dock.appendChild(s);
+            }
+        }
+
+        function bindDrag(el) {
+            let isDragging = false;
+            let cells = [];
+
+            el.onpointerdown = (e) => { 
+                isDragging = true; 
+                el.setPointerCapture(e.pointerId); 
+                el.style.transform = "scale(1.1)";
+                cells = board.children; // Cache cells for performance
+            };
+
+            el.onpointermove = (e) => {
+                if(!isDragging) return;
+                
+                // Position follow with hardware optimization
+                el.style.left = (e.clientX - 40) + "px";
+                el.style.top = (e.clientY - 120) + "px";
+                el.style.position = "fixed";
+
+                const rect = board.getBoundingClientRect();
+                const col = Math.floor((e.clientX - rect.left) / 39);
+                const row = Math.floor((e.clientY - rect.top - 70) / 39);
+                const coords = JSON.parse(el.dataset.coords);
+                
+                // Reset shadows efficiently
+                for(let c of cells) c.classList.remove('shadow-active');
+
+                if(row >= 0 && row < 8 && col >= 0 && col < 8 && canPlace(row, col, coords, cells)) {
+                    coords.forEach(([sr, sc]) => cells[(row+sr)*8+(col+sc)].classList.add('shadow-active'));
+                }
+            };
+
+            el.onpointerup = (e) => {
+                isDragging = false;
+                const rect = board.getBoundingClientRect();
+                const col = Math.floor((e.clientX - rect.left) / 39);
+                const row = Math.floor((e.clientY - rect.top - 70) / 39);
+                const coords = JSON.parse(el.dataset.coords);
+
+                for(let c of cells) c.classList.remove('shadow-active');
+
+                if(row >= 0 && row < 8 && col >= 0 && col < 8 && canPlace(row, col, coords, cells)) {
+                    coords.forEach(([sr, sc]) => {
+                        const cell = cells[(row+sr)*8+(col+sc)];
+                        cell.className = `cell filled ${el.dataset.color}`;
+                    });
+                    el.remove();
+                    checkLines(cells);
+                    if(document.querySelectorAll('.shape').length === 0) spawn();
+                } else {
+                    el.style.position = "relative"; el.style.left = "0"; el.style.top = "0"; el.style.transform = "scale(0.35)";
+                }
+            };
+        }
+
+        function canPlace(r, c, co, cells) { return co.every(([sr, sc]) => { const tr = r+sr, tc = c+sc; return tr < 8 && tc < 8 && !cells[tr*8+tc].classList.contains('filled'); }); }
+
+        function checkLines(cells) {
+            let toClear = [];
+            for(let i=0; i<8; i++) {
+                let r = [], c = [];
+                for(let j=0; j<8; j++) {
+                    if(cells[i*8+j].classList.contains('filled')) r.push(i*8+j);
+                    if(cells[j*8+i].classList.contains('filled')) c.push(j*8+i);
+                }
+                if(r.length === 8) toClear.push(...r);
+                if(c.length === 8) toClear.push(...c);
+            }
+            if(toClear.length > 0) {
+                [...new Set(toClear)].forEach(idx => cells[idx].className = 'cell');
+                score += toClear.length * 10;
+                document.getElementById('score').innerText = score;
+                if(!isUnlimited && score >= currentTarget) showWin();
+            }
+        }
+
+        function showWin() {
+            const pop = document.getElementById('win-popup');
+            pop.innerText = compliments[Math.floor(Math.random() * compliments.length)];
+            pop.style.display = 'block';
+            setTimeout(() => { pop.style.display = 'none'; if(currentLevelNum === unlockedLevel) unlockedLevel++; gv.style.display = 'none'; mainMenu.style.display = 'flex'; }, 2000);
+        }
+    </script>
+</body>
+</html>
